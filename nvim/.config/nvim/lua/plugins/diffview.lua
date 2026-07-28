@@ -90,6 +90,14 @@ return {
           { "n", "<s-tab>", select_prev_file_no_wrap, { desc = "Open the previous file without wrapping" } },
         },
       },
+      view = {
+        default = {
+          layout = "diff2_vertical",
+        },
+        file_history = {
+          layout = "diff2_vertical",
+        },
+      },
     },
   },
 }
