@@ -16,7 +16,7 @@ cd ~/.dotfiles
 brew bundle --file=Brewfile
 
 # Stow the Dotfiles
-stow alacritty bin codex git hammerspoon nvim tmux zsh
+stow alacritty bin codex git hammerspoon nvim tmux workmux zsh
 ```
 
 ---
@@ -32,5 +32,5 @@ stow tmux
 To remove symlinks:
 
 ```bash
-stow -D zsh git nvim alacritty codex
+stow -D alacritty bin codex git hammerspoon nvim tmux workmux zsh
 ```

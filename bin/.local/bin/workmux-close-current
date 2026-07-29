@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v workmux >/dev/null 2>&1; then
+	echo "Error: Required command 'workmux' not found." >&2
+	exit 1
+fi
+
+target_dir=${1:-$(pwd)}
+
+branch=$(git -C "$target_dir" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+
+if [[ -z "$branch" || "$branch" == "HEAD" ]]; then
+	echo "Error: could not determine a branch for '$target_dir'." >&2
+	exit 1
+fi
+
+exec workmux close "$branch"
