@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+
+set -uo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: webm-to-mp4
+
+Convert .webm files in the current directory to .mp4. Deletes old .webm files.
+
+Options:
+  -h, --help  Show this help
+EOF
+}
+
+if [[ $# -gt 0 ]]; then
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    usage
+    exit 0
+  fi
+
+  printf 'Error: this command does not accept arguments.\n' >&2
+  usage >&2
+  exit 2
+fi
+
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  printf 'Error: ffmpeg is required but was not found in PATH.\n' >&2
+  exit 1
+fi
+
+converted=0
+skipped=0
+failed=0
+found=0
+temp_output=""
+
+cleanup() {
+  if [[ -n "$temp_output" && -f "$temp_output" ]]; then
+    rm -f "$temp_output"
+  fi
+}
+
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+while IFS= read -r -d '' input; do
+  found=$((found + 1))
+  output="${input%.*}.mp4"
+
+  if [[ -e "$output" ]]; then
+    printf 'Skipping (output already exists): %s\n' "$output"
+    skipped=$((skipped + 1))
+    continue
+  fi
+
+  output_dir="${output%/*}"
+  output_name="${output##*/}"
+  temp_output="${output_dir}/.${output_name%.mp4}.tmp.$$.mp4"
+
+  printf 'Converting: %s\n' "$input"
+
+  if ffmpeg -nostdin -hide_banner -loglevel error -stats \
+    -i "$input" \
+    -c:v libx264 \
+    -c:a aac \
+    "$temp_output"; then
+    if mv "$temp_output" "$output"; then
+      temp_output=""
+      converted=$((converted + 1))
+      printf 'Created: %s\n' "$output"
+
+      if rm -- "$input"; then
+        printf 'Deleted: %s\n' "$input"
+      else
+        failed=$((failed + 1))
+        printf 'Failed to delete: %s\n' "$input" >&2
+      fi
+    else
+      rm -f "$temp_output"
+      temp_output=""
+      failed=$((failed + 1))
+      printf 'Failed to save output: %s\n' "$output" >&2
+    fi
+  else
+    rm -f "$temp_output"
+    temp_output=""
+    failed=$((failed + 1))
+    printf 'Failed: %s\n' "$input" >&2
+  fi
+done < <(find . ! -name . -prune -type f -iname '*.webm' -print0)
+
+if [[ $found -eq 0 ]]; then
+  printf 'No .webm files found in %s\n' "$PWD"
+  exit 0
+fi
+
+printf '\nDone: %d converted, %d skipped, %d failed.\n' \
+  "$converted" "$skipped" "$failed"
+
+if [[ $failed -gt 0 ]]; then
+  exit 1
+fi
