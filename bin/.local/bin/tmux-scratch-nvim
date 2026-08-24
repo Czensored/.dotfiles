@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+
+# Toggle to/from a persistent scratch nvim session.
+# From any other session: jump to scratch-nvim in the current CWD.
+#   - If scratch exists but is a different directory, recreate it.
+#   - If scratch exists in the same directory, just switch to it.
+# From scratch-nvim: return to the last session.
+
+SESSION="scratch-nvim"
+CWD="${1:-$PWD}"
+
+if [ "$(tmux display-message -p '#S')" = "$SESSION" ]; then
+  tmux switch-client -l
+  exit 0
+fi
+
+if tmux has-session -t="$SESSION" 2>/dev/null; then
+  SCRATCH_CWD=$(tmux display-message -t "$SESSION" -p '#{pane_current_path}')
+  if [ "$SCRATCH_CWD" != "$CWD" ]; then
+    tmux kill-session -t "$SESSION"
+    tmux new-session -ds "$SESSION" -c "$CWD" "nvim ."
+  fi
+else
+  tmux new-session -ds "$SESSION" -c "$CWD" "nvim ."
+fi
+
+tmux switch-client -t "$SESSION"
