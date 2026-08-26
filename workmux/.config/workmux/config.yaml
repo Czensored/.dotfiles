@@ -1,7 +1,7 @@
 nerdfont: true
 merge_strategy: merge
 base_branch: auto
-agent: sh -c 'claude -c --model claude-opus-latest || claude --model claude-opus-latest'
+agent: sh -c 'claude -c || claude'
 
 files:
   copy:
