@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -z "${TMUX-}" ]]; then
+	echo "Error: This script must be run inside a tmux session." >&2
+	exit 1
+fi
+
+if ! command -v workmux >/dev/null 2>&1; then
+	echo "Error: Required command 'workmux' not found." >&2
+	exit 1
+fi
+
+if ! command -v jq >/dev/null 2>&1; then
+	echo "Error: Required command 'jq' not found." >&2
+	exit 1
+fi
+
+# Display "handle  branch  markers" and append the raw handle as a hidden
+# trailing tab-delimited field. fzf searches the visible columns (1..) while we
+# recover the exact handle from the last field.
+selection=$(
+	workmux list --json |
+		jq -r '.[] | "\(.handle)  \(.branch)\(if .is_main then "  (main)" else "" end)\(if .is_open then "  •" else "" end)\t\(.handle)"' |
+		fzf --reverse --delimiter='\t' --with-nth=1 \
+			--prompt='workmux> ' \
+			--header='enter: open window  •=open' ||
+		true
+)
+
+[[ -z "$selection" ]] && exit 0
+
+handle=${selection##*$'\t'}
+workmux open "$handle"

@@ -80,6 +80,11 @@ return {
       },
     },
     opts = {
+      hooks = {
+        view_opened = function()
+          require("diffview.actions").toggle_files()
+        end,
+      },
       keymaps = {
         view = {
           { "n", "<tab>", select_next_file_no_wrap, { desc = "Open the next file without wrapping" } },
@@ -88,6 +93,14 @@ return {
         file_panel = {
           { "n", "<tab>", select_next_file_no_wrap, { desc = "Open the next file without wrapping" } },
           { "n", "<s-tab>", select_prev_file_no_wrap, { desc = "Open the previous file without wrapping" } },
+        },
+      },
+      view = {
+        default = {
+          layout = "diff2_vertical",
+        },
+        file_history = {
+          layout = "diff2_vertical",
         },
       },
     },

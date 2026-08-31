@@ -69,3 +69,17 @@ vim.keymap.set({ "n", "v" }, "<leader>wc", function()
 
   vim.notify(msg, vim.log.levels.INFO, { title = "Word Count" })
 end, { desc = "Show word count", silent = true })
+
+vim.keymap.set("n", "<leader>mt", function()
+  local line = vim.api.nvim_get_current_line()
+
+  if line:match("%[ %]") then
+    line = line:gsub("%[ %]", "[x]", 1)
+  elseif line:match("%[[xX]%]") then
+    line = line:gsub("%[[xX]%]", "[ ]", 1)
+  end
+
+  vim.api.nvim_set_current_line(line)
+end, {
+  desc = "Toggle Markdown Checkbox",
+})

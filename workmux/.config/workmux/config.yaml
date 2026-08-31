@@ -1,0 +1,21 @@
+nerdfont: true
+merge_strategy: merge
+base_branch: auto
+agent: sh -c 'claude -c || claude'
+
+files:
+  copy:
+    - .env
+    - .env.local
+
+panes:
+  - command: <agent>
+    name: agent
+    focus: true
+  - name: shell
+    split: horizontal
+    size: 60
+
+sidebar:
+  position: left
+  layout: tiles
