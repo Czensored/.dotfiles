@@ -80,11 +80,7 @@ return {
       },
     },
     opts = {
-      hooks = {
-        view_opened = function()
-          require("diffview.actions").toggle_files()
-        end,
-      },
+      hooks = {},
       keymaps = {
         view = {
           { "n", "<tab>", select_next_file_no_wrap, { desc = "Open the next file without wrapping" } },

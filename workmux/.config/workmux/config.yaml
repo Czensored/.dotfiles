@@ -7,6 +7,8 @@ files:
   copy:
     - .env
     - .env.local
+  symlink:
+    - node_modules
 
 panes:
   - command: <agent>

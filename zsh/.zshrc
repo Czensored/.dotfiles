@@ -20,6 +20,22 @@ if command -v tmux &> /dev/null && [ -z "$TMUX" ]; then
   tmux new-session -A -s main
 fi
 
+# Wrap workmux add to auto-shorten worktree names matching *-applicationaiservices-*
+workmux() {
+  if [[ "$1" == "add" ]]; then
+    local before=$(command workmux list 2>/dev/null | awk 'NR>1 {print $NF}' | xargs -I{} basename {})
+    command workmux "$@"
+    local after=$(command workmux list 2>/dev/null | awk 'NR>1 {print $NF}' | xargs -I{} basename {})
+    local new_name=$(comm -13 <(echo "$before" | sort) <(echo "$after" | sort) | grep -E '^[a-z]+-applicationaiservices-')
+    if [[ -n "$new_name" ]]; then
+      local short=$(echo "$new_name" | sed 's/^[^-]*-applicationaiservices-//')
+      command workmux rename "$new_name" "$short"
+    fi
+  else
+    command workmux "$@"
+  fi
+}
+
 # Aliases
 alias t='tmux new-session -A -s main'
 alias n='nvim .'
