@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Get current window info
+session=$(tmux display-message -p '#{session_name}')
+current_index=$(tmux display-message -p '#{window_index}')
+current_name=$(tmux display-message -p '#{window_name}')
+
+# Find the agent pane's working directory
+agent_pane=$(tmux list-panes -t "${session}:${current_index}" -F '#{pane_index} #{@claude_pane} #{pane_current_path}' \
+  | awk '$2 == "1" {print $3; exit}')
+
+# Fall back to active pane path if no claude pane found
+if [[ -z "$agent_pane" ]]; then
+  agent_pane=$(tmux display-message -p '#{pane_current_path}')
+fi
+
+work_dir="$agent_pane"
+
+# Compute fork name: strip existing ~N suffix, then find next available ~N
+base_name=$(echo "$current_name" | sed 's/~[0-9]*$//')
+n=1
+while tmux list-windows -t "$session" -F '#{window_name}' | grep -qxF "${base_name}~${n}"; do
+  n=$((n + 1))
+done
+new_name="${base_name}~${n}"
+
+# Shift all windows to the right of current_index up by 1 (right-to-left to avoid collisions)
+last_index=$(tmux list-windows -t "$session" -F '#{window_index}' | sort -rn | head -1)
+for i in $(seq "$last_index" -1 $((current_index + 1))); do
+  tmux move-window -s "${session}:${i}" -t "${session}:$((i + 1))"
+done
+
+# Create new window at current_index + 1, named appropriately
+new_index=$((current_index + 1))
+tmux new-window -t "${session}:${new_index}" -n "$new_name" -c "$work_dir"
+
+# Split: right pane is shell (~35% width)
+tmux split-window -t "${session}:${new_index}" -h -p 25 -c "$work_dir"
+
+# Launch claude fork in the left pane (pane 1)
+tmux send-keys -t "${session}:${new_index}.1" "claude --continue --fork-session" Enter
+tmux set-option -t "${session}:${new_index}.1" @claude_pane 1
+
+# Switch to the new forked window
+tmux select-window -t "${session}:${new_index}"

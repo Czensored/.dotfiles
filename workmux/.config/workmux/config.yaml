@@ -9,6 +9,11 @@ files:
     - .env.local
   symlink:
     - node_modules
+    - app/administration/node_modules
+    - .cdsrc-private.json
+
+post_create:
+  - ~/.config/workmux/scripts/sync-bruno-secrets.sh
 
 panes:
   - command: <agent>
