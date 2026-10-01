@@ -35,35 +35,56 @@ if [[ -z "$main_collections" ]]; then
 fi
 
 tmp=$(mktemp)
-cp "$SECRETS_FILE" "$tmp"
 
-while IFS= read -r main_path; do
-  # Derive the equivalent worktree path by replacing the project root prefix
-  relative="${main_path#"$WM_PROJECT_ROOT"}"
-  worktree_path="${WM_WORKTREE_PATH}${relative}"
+# Single-pass transform: for each collection under $WM_PROJECT_ROOT that has
+# no non-empty secrets at its worktree path equivalent, remove any stale
+# worktree entry and append a fresh copy with the path rewritten.
+jq --arg root "$WM_PROJECT_ROOT" --arg wt "$WM_WORKTREE_PATH" '
+  # Build a set of worktree paths that already have secrets populated
+  (
+    [
+      .collections[]
+      | select(.path | startswith($wt))
+      | select(
+          any(.environments[]?; any(.secrets[]?; .value != ""))
+        )
+      | .path
+    ] | unique
+  ) as $populated |
 
-  # Skip if worktree entry already has secrets populated
-  existing=$(jq -r --arg p "$worktree_path" '
-    (.collections[] | select(.path == $p) | .environments[].secrets[] | select(.value != "")) | .name
-  ' "$tmp" 2>/dev/null || true)
-  if [[ -n "$existing" ]]; then
-    continue
-  fi
+  # For each main-root collection not already populated in the worktree,
+  # compute its worktree counterpart path
+  (
+    [
+      .collections[]
+      | select(.path | startswith($root))
+      | .path as $main_path
+      | ($wt + ($main_path | ltrimstr($root))) as $wt_path
+      | select($wt_path | IN($populated[]) | not)
+      | { main: $main_path, wt: $wt_path }
+    ]
+  ) as $to_sync |
 
-  # Copy environments+secrets from main path, rewriting the path key
-  tmp2=$(mktemp)
-  jq --arg main "$main_path" --arg wt "$worktree_path" '
-    # Get the source environments from the main collection
-    ((.collections[] | select(.path == $main)) // null) as $src |
-    if $src == null then . else
-      # Remove any existing entry for the worktree path
-      (.collections |= map(select(.path != $wt))) |
-      # Append a copy with the worktree path
-      .collections += [($src | .path = $wt)]
-    end
-  ' "$tmp" > "$tmp2"
-  mv "$tmp2" "$tmp"
-done <<< "$main_collections"
+  if ($to_sync | length) == 0 then .
+  else
+    # Remove stale worktree entries for paths we are about to (re)add
+    (.collections |= map(
+      select(
+        .path as $p |
+        ($to_sync | any(.wt == $p)) | not
+      )
+    )) |
+    # Append a copy of each main collection with the path rewritten
+    .collections += [
+      $to_sync[] as $entry |
+      (
+        .collections[]
+        | select(.path == $entry.main)
+        | .path = $entry.wt
+      )
+    ]
+  end
+' "$SECRETS_FILE" > "$tmp"
 
 mv "$tmp" "$SECRETS_FILE"
 echo "sync-bruno-secrets: synced Bruno secrets for $WM_WORKTREE_PATH"

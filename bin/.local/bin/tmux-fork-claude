@@ -36,12 +36,16 @@ done
 new_index=$((current_index + 1))
 tmux new-window -t "${session}:${new_index}" -n "$new_name" -c "$work_dir"
 
-# Split: right pane is shell (~35% width)
+# Split: right pane is shell
 tmux split-window -t "${session}:${new_index}" -h -p 25 -c "$work_dir"
+
+# Focus the left (claude) pane
+tmux select-pane -t "${session}:${new_index}.1"
 
 # Launch claude fork in the left pane (pane 1)
 tmux send-keys -t "${session}:${new_index}.1" "claude --continue --fork-session" Enter
 tmux set-option -t "${session}:${new_index}.1" @claude_pane 1
 
-# Switch to the new forked window
+# Briefly visit original so it becomes the "last window", then switch to fork
+tmux select-window -t "${session}:${current_index}"
 tmux select-window -t "${session}:${new_index}"
