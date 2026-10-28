@@ -52,6 +52,14 @@ while IFS= read -r -d '' input; do
   if [[ -e "$output" ]]; then
     printf 'Skipping (output already exists): %s\n' "$output"
     skipped=$((skipped + 1))
+
+    if rm -- "$input"; then
+      printf 'Deleted: %s\n' "$input"
+    else
+      failed=$((failed + 1))
+      printf 'Failed to delete: %s\n' "$input" >&2
+    fi
+
     continue
   fi
 
