@@ -11,9 +11,7 @@ files:
     - node_modules
     - app/administration/node_modules
     - .cdsrc-private.json
-
-post_create:
-  - ~/.config/workmux/scripts/sync-bruno-secrets.sh
+    - bruno
 
 panes:
   - command: <agent>
@@ -21,7 +19,7 @@ panes:
     focus: true
   - name: shell
     split: horizontal
-    size: 60
+    size: 45
 
 sidebar:
   position: left

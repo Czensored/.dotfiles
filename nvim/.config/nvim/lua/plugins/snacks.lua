@@ -34,7 +34,7 @@ return {
           show_empty = true,
           supports_live = true,
           hidden = true,
-          ignored = false,
+          ignored = true,
           sort_lastused = true,
         })
       end,

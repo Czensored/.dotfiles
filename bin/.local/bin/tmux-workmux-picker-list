@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Called by tmux-workmux-picker for both initial load and fzf reload.
+# Must be run from the project directory.
+set -euo pipefail
+
+age_label() {
+	local created_at="$1"
+	local now; now=$(date +%s)
+	local diff=$(( now - created_at ))
+	if (( diff < 3600 )); then echo "${diff}s"
+	elif (( diff < 86400 )); then echo "$(( diff / 3600 ))h"
+	elif (( diff < 604800 )); then echo "$(( diff / 86400 ))d"
+	else echo "$(( diff / 604800 ))w"
+	fi
+}
+
+unmerged_count() {
+	git -C "$1" rev-list --count "origin/${2}..HEAD" 2>/dev/null || echo "?"
+}
+
+json=$(workmux list --pr --json 2>/dev/null)
+base_branch=$(echo "$json" | jq -r 'map(select(.is_main)) | first | .branch // "master"')
+
+echo "$json" | jq -r '.[] |
+	(.agent_statuses | if length > 0 then (if any(. == "working") then "working" else "done" end) else "none" end) as $agent |
+	(if .has_uncommitted_changes then "dirty" else "clean" end) as $dirty |
+	(if .pr then "PR:#\(.pr.number // "?") \(.pr.state // "")" elif .pr_number then "PR:#\(.pr_number) \(.pr_state // "")" else "none" end) as $pr |
+	(if .is_open then "open" else "closed" end) as $is_open |
+	"\(.handle)\t\(.branch)\t\($agent)\t\($dirty)\t\(.created_at)\t\(.path)\t\($pr)\t\($is_open)\t\(.handle)"' |
+while IFS=$'\t' read -r handle branch agent dirty created_at path pr is_open hidden_handle; do
+	age=$(age_label "$created_at")
+	commits=$(unmerged_count "$path" "$base_branch")
+	commits_col=""; [[ "$commits" != "0" && "$commits" != "?" ]] && commits_col="${commits}^"
+	case "$agent" in
+		working) agent_icon="*" ;;
+		done)    agent_icon="v" ;;
+		*)       agent_icon="" ;;
+	esac
+	[[ "$dirty" == "dirty" ]] && dirty_icon="~" || dirty_icon=""
+	[[ "$is_open" == "open" ]] && open_icon="o" || open_icon=""
+	[[ "$pr" == "none" ]] && pr_display="" || pr_display="$pr"
+	printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
+		"$handle" "$branch" \
+		"$agent_icon" "$dirty_icon" \
+		"$commits_col" "$age" \
+		"$pr_display" "$open_icon" \
+		"$hidden_handle"
+done | awk -F'\t' '{
+	for (i = 1; i <= NF; i++) {
+		rows[NR,i] = $i
+		if (i < NF && length($i) > w[i]) w[i] = length($i)
+	}
+	ncols = NF; nrows = NR
+} END {
+	for (r = 1; r <= nrows; r++) {
+		line = ""
+		for (i = 1; i < ncols; i++) {
+			fmt = "%-" w[i] "s"
+			line = line (i > 1 ? "  " : "") sprintf(fmt, rows[r,i])
+		}
+		gsub(/ +$/, "", line)
+		print line "\t" rows[r,ncols]
+	}
+}'

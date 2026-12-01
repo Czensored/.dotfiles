@@ -16,19 +16,34 @@ if ! command -v jq >/dev/null 2>&1; then
 	exit 1
 fi
 
-# Display "handle  branch  markers" and append the raw handle as a hidden
-# trailing tab-delimited field. fzf searches the visible columns (1..) while we
-# recover the exact handle from the last field.
+LIST_SCRIPT="$(dirname "$0")/tmux-workmux-picker-list"
+
+current_session=$(tmux display-message -p '#S')
+
 selection=$(
-	workmux list --json |
-		jq -r '.[] | "\(.handle)  \(.branch)\(if .is_main then "  (main)" else "" end)\(if .is_open then "  •" else "" end)\t\(.handle)"' |
-		fzf --reverse --delimiter='\t' --with-nth=1 \
+	"$LIST_SCRIPT" |
+		fzf --reverse --delimiter=$'\t' --with-nth=1 \
+			--multi \
 			--prompt='workmux> ' \
-			--header='enter: open window  •=open' ||
-		true
+			--header='enter: open  tab: mark  ctrl-d: delete selected' \
+			--bind "ctrl-d:execute(
+				handles=\$(echo {+-1} | tr ' ' '\n')
+				count=\$(echo \"\$handles\" | wc -l | tr -d ' ')
+				printf 'Remove %s worktree(s)? [y/N] ' \"\$count\" > /dev/tty
+				read -r ans < /dev/tty
+				if [[ \"\$ans\" =~ ^[Yy]\$ ]]; then
+					echo \"\$handles\" | while IFS= read -r handle; do
+						workmux remove -f \"\$handle\" > /dev/tty 2>&1
+					done
+				else
+					echo Cancelled. > /dev/tty
+				fi
+			)+reload($LIST_SCRIPT)" \
+			|| true
 )
 
 [[ -z "$selection" ]] && exit 0
 
 handle=${selection##*$'\t'}
-workmux open "$handle"
+workmux open --parent-session "$current_session" "$handle"
+tmux select-window -t "$current_session:{end}" 2>/dev/null || true
